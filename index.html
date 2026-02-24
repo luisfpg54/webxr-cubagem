@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>WebXR Pallet & Caçamba</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: #0a0e1a; color: #e4e8f1; overflow: hidden;
+  }
+
+  /* ── OVERLAY / SPLASH ── */
+  #overlay {
+    position: fixed; inset: 0; z-index: 10;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    background: #0a0e1a;
+    gap: 24px; padding: 24px;
+  }
+  .splash-icon {
+    font-size: 64px; line-height: 1;
+  }
+  .main-title {
+    font-size: 26px; font-weight: 800; letter-spacing: 3px;
+    text-transform: uppercase; text-align: center;
+  }
+  .main-title .t-red   { color: #f87171; }
+  .main-title .t-blue  { color: #60a5fa; }
+  .main-title .t-green { color: #34d399; }
+
+  /* ── HUD Mode Toggle ── */
+  #hud-mode-bar {
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 6px; z-index: 20; pointer-events: all;
+  }
+  .hud-mode-btn {
+    background: rgba(13,17,23,0.88); backdrop-filter: blur(12px);
+    border: 1.5px solid rgba(255,255,255,0.08);
+    color: rgba(255,255,255,0.45); padding: 9px 22px; font-size: 11px; font-weight: 700;
+    letter-spacing: 2px; border-radius: 10px; cursor: pointer;
+    font-family: inherit; transition: all 0.2s;
+    -webkit-tap-highlight-color: transparent; text-transform: uppercase;
+  }
+  .hud-mode-btn.active {
+    border-color: rgba(96,165,250,0.5); color: #60a5fa;
+    background: rgba(96,165,250,0.12); box-shadow: 0 0 20px rgba(96,165,250,0.1);
+  }
+  .hud-mode-btn:active { transform: scale(0.95); }
+
+  #startBtn {
+    background: #34d399;
+    border: none; color: #0a0e1a; padding: 14px 48px; font-size: 14px;
+    font-weight: 700; letter-spacing: 2px; border-radius: 12px;
+    cursor: pointer; font-family: inherit; transition: all 0.2s;
+    box-shadow: 0 4px 20px rgba(52,211,153,0.3);
+    -webkit-tap-highlight-color: transparent;
+  }
+  #startBtn:active { transform: scale(0.97); background: #2bc48a; }
+  #noAR {
+    display: none; color: #f87171; font-size: 11px; letter-spacing: 1px;
+    text-align: center; max-width: 320px; margin-top: 8px;
+    background: rgba(248,113,113,0.06); padding: 10px 16px; border-radius: 8px;
+    border: 1px solid rgba(248,113,113,0.15);
+  }
+
+  /* ── HUD ── */
+  #hud { position: fixed; inset: 0; z-index: 5; pointer-events: none; display: none; }
+
+  /* ── Top bar ── */
+  #top-bar {
+    position: absolute; top: 46px; left: 0; right: 0;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 14px; pointer-events: none;
+  }
+  #phase-bar {
+    background: rgba(13,17,23,0.85); backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.06);
+    color: #e4e8f1; padding: 8px 16px; border-radius: 10px;
+    font-size: 11px; font-weight: 600; letter-spacing: 1.5px;
+    pointer-events: none; white-space: nowrap;
+  }
+  #btn-reset {
+    pointer-events: all; background: rgba(13,17,23,0.85); backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.06); color: rgba(255,255,255,0.5);
+    padding: 8px 14px; cursor: pointer; font-family: inherit;
+    font-size: 10px; font-weight: 600; letter-spacing: 1.5px;
+    text-transform: uppercase; border-radius: 10px;
+    -webkit-tap-highlight-color: transparent; transition: all 0.15s;
+  }
+  #btn-reset:active { background: rgba(255,255,255,0.08); }
+
+  #sub-info {
+    position: absolute; top: 98px; left: 50%; transform: translateX(-50%);
+    color: rgba(255,255,255,0.4); font-size: 10px; font-weight: 500; letter-spacing: 1.5px;
+    background: rgba(13,17,23,0.75); backdrop-filter: blur(8px);
+    padding: 5px 14px; border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.04);
+    pointer-events: none; white-space: nowrap;
+  }
+
+  #toast-msg {
+    position: absolute; top: 126px; left: 50%; transform: translateX(-50%);
+    background: rgba(13,17,23,0.92); backdrop-filter: blur(8px);
+    border: 1px solid rgba(248,113,113,0.3);
+    color: #f87171; padding: 8px 18px; font-size: 10px; font-weight: 600;
+    letter-spacing: 2px; text-transform: uppercase; border-radius: 8px;
+    opacity: 0; transition: opacity 0.25s; pointer-events: none; white-space: nowrap;
+  }
+  #toast-msg.visible { opacity: 1; }
+  #toast-msg.success { border-color: rgba(52,211,153,0.3); color: #34d399; }
+
+  /* ── Stats panel ── */
+  #stats-panel {
+    position: absolute; top: 60px; right: 14px;
+    background: rgba(13,17,23,0.85); backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 12px; padding: 12px 16px;
+    display: flex; flex-direction: column; gap: 3px; pointer-events: none;
+  }
+  .sr { font-size: 10px; font-weight: 500; color: rgba(255,255,255,0.35); letter-spacing: 1px; display: flex; justify-content: space-between; gap: 12px; }
+  .sv { font-weight: 700; color: #e4e8f1; }
+
+  /* ── Mode indicator ── */
+  #mode-indicator {
+    position: absolute; top: 98px; left: 50%; transform: translateX(-50%);
+    background: rgba(13,17,23,0.92); backdrop-filter: blur(8px);
+    padding: 7px 18px; font-size: 10px; font-weight: 600;
+    letter-spacing: 1.5px; text-transform: uppercase; border-radius: 8px;
+    border: 1px solid rgba(96,165,250,0.2); color: #60a5fa;
+    pointer-events: none; display: none; white-space: nowrap;
+  }
+
+  /* ── Box card ── */
+  #box-card {
+    position: absolute; bottom: 130px; left: 50%; transform: translateX(-50%);
+    display: none; flex-direction: column; align-items: center; gap: 4px;
+    background: rgba(13,17,23,0.88); backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.06);
+    padding: 14px 28px; border-radius: 14px; pointer-events: none; min-width: 200px;
+  }
+  #bc-label { font-size: 9px; color: rgba(255,255,255,0.3); letter-spacing: 2px; text-transform: uppercase; font-weight: 600; }
+  #bc-dot { width: 12px; height: 12px; border-radius: 50%; margin: 4px 0 2px; }
+  #bc-type { font-size: 15px; color: #e4e8f1; letter-spacing: 2px; font-weight: 700; }
+  #bc-dims { font-size: 10px; color: rgba(255,255,255,0.4); letter-spacing: 0.5px; font-weight: 500; }
+  #bc-vol  { font-size: 11px; color: #e4e8f1; letter-spacing: 1px; font-weight: 600; }
+
+  /* ── Bottom action bar ── */
+  #action-bar {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    display: none; align-items: center; justify-content: center;
+    padding: 14px 14px 24px; gap: 10px; pointer-events: all;
+    background: linear-gradient(to top, rgba(13,17,23,0.95) 0%, transparent 100%);
+  }
+  .act-btn {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px; background: rgba(255,255,255,0.05); border: 1.5px solid rgba(255,255,255,0.08);
+    color: rgba(255,255,255,0.55); padding: 10px 6px; min-width: 62px;
+    cursor: pointer; font-family: inherit; font-size: 9px; font-weight: 600;
+    letter-spacing: 1px; text-transform: uppercase; border-radius: 12px;
+    -webkit-tap-highlight-color: transparent; transition: all 0.15s;
+    backdrop-filter: blur(8px);
+  }
+  .act-btn .act-icon { font-size: 20px; line-height: 1; }
+  .act-btn:active { transform: scale(0.95); }
+  .act-btn.active-place  { border-color: rgba(52,211,153,0.5); color: #34d399; background: rgba(52,211,153,0.1); box-shadow: 0 0 16px rgba(52,211,153,0.1); }
+  .act-btn.active-delete { border-color: rgba(248,113,113,0.5); color: #f87171; background: rgba(248,113,113,0.1); box-shadow: 0 0 16px rgba(248,113,113,0.1); }
+  .act-btn.active-move   { border-color: rgba(96,165,250,0.5); color: #60a5fa; background: rgba(96,165,250,0.1); box-shadow: 0 0 16px rgba(96,165,250,0.1); }
+  .act-btn.active-swap   { border-color: rgba(167,139,250,0.5); color: #a78bfa; background: rgba(167,139,250,0.1); }
+  .act-btn.disabled { opacity: 0.3; pointer-events: none; }
+
+  /* ── Confirm / Cancel floating buttons ── */
+  #btn-confirm {
+    position: absolute; bottom: 90px; left: 50%; transform: translateX(-50%);
+    pointer-events: all; display: none;
+    background: rgba(52,211,153,0.12); backdrop-filter: blur(8px);
+    border: 1.5px solid rgba(52,211,153,0.5); color: #34d399;
+    padding: 12px 36px; cursor: pointer; font-family: inherit;
+    font-size: 12px; font-weight: 700; letter-spacing: 3px;
+    text-transform: uppercase; border-radius: 12px;
+    transition: all 0.15s; -webkit-tap-highlight-color: transparent; white-space: nowrap;
+    box-shadow: 0 4px 16px rgba(52,211,153,0.12);
+  }
+  #btn-confirm:active { background: rgba(52,211,153,0.25); transform: translateX(-50%) scale(0.97); }
+  #btn-confirm.bad {
+    border-color: rgba(248,113,113,0.5); color: #f87171;
+    background: rgba(248,113,113,0.08); box-shadow: 0 4px 16px rgba(248,113,113,0.08);
+  }
+
+  #btn-cancel-move {
+    position: absolute; bottom: 140px; left: 50%; transform: translateX(-50%);
+    pointer-events: all; display: none;
+    background: rgba(248,113,113,0.08); backdrop-filter: blur(8px);
+    border: 1.5px solid rgba(248,113,113,0.3); color: #f87171;
+    padding: 10px 28px; cursor: pointer; font-family: inherit;
+    font-size: 10px; font-weight: 600; letter-spacing: 2px;
+    text-transform: uppercase; border-radius: 12px;
+    -webkit-tap-highlight-color: transparent; transition: all 0.15s;
+    white-space: nowrap;
+  }
+  #btn-cancel-move:active { background: rgba(248,113,113,0.18); transform: translateX(-50%) scale(0.97); }
+
+  /* ── Tap guide (mapping phase) ── */
+  #tap-guide {
+    position: absolute; bottom: 38px; left: 50%; transform: translateX(-50%);
+    background: rgba(13,17,23,0.85); backdrop-filter: blur(8px);
+    border: 1px solid rgba(96,165,250,0.15);
+    color: rgba(255,255,255,0.45); padding: 10px 22px; font-size: 10px;
+    font-weight: 600; letter-spacing: 2px;
+    text-transform: uppercase; border-radius: 10px; pointer-events: none; white-space: nowrap;
+  }
+
+  /* ── Base preview status popup ── */
+  #base-status {
+    position: absolute; bottom: 80px; left: 50%; transform: translateX(-50%);
+    background: rgba(13,17,23,0.92); backdrop-filter: blur(8px);
+    padding: 10px 22px; font-size: 11px; font-weight: 600;
+    letter-spacing: 1.5px; text-transform: uppercase; border-radius: 10px;
+    border: 1px solid rgba(248,113,113,0.3); color: #f87171;
+    opacity: 0; transition: opacity 0.25s; pointer-events: none; white-space: nowrap;
+  }
+  #base-status.visible { opacity: 1; }
+  #base-status.ok { border-color: rgba(52,211,153,0.4); color: #34d399; }
+
+  /* ── Truck info ── */
+  #truck-info {
+    position: absolute; bottom: 200px; left: 50%; transform: translateX(-50%);
+    display: none; background: rgba(13,17,23,0.88); backdrop-filter: blur(8px);
+    border: 1px solid rgba(251,146,60,0.2);
+    color: #fb923c; padding: 10px 20px; font-size: 10px; font-weight: 600;
+    letter-spacing: 1.5px; text-transform: uppercase;
+    border-radius: 10px; pointer-events: none; text-align: center; line-height: 2;
+  }
+
+  canvas { display: block; touch-action: none; }
+
+  /* ── Clean mode: hide all informational elements ── */
+  #phase-bar,
+  #sub-info,
+  #mode-indicator,
+  #toast-msg,
+  #stats-panel,
+  #box-card,
+  #truck-info,
+  #base-status,
+  #tap-guide { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════ SPLASH SCREEN ═══════════ -->
+<div id="overlay">
+  <div class="splash-icon">📦</div>
+  <div class="main-title">
+    <span class="t-red">Cubagem</span>
+    <span class="t-blue">e</span>
+    <span class="t-green">Picking</span>
+  </div>
+  <button id="startBtn">INICIAR</button>
+  <div id="noAR">WebXR não suportado neste dispositivo.<br>Use Chrome Android com ARCore.</div>
+</div>
+
+<!-- ═══════════ HUD (dom-overlay) ═══════════ -->
+<div id="hud">
+  <!-- Mode toggle bar -->
+  <div id="hud-mode-bar">
+    <button class="hud-mode-btn active" id="hud-btn-pallet" data-mode="cubagem">PALLET</button>
+    <button class="hud-mode-btn" id="hud-btn-cacamba" data-mode="picking">CAÇAMBA</button>
+  </div>
+  <!-- Top bar -->
+  <div id="top-bar">
+    <div id="phase-bar">POSICIONAR SUPERFÍCIE</div>
+    <button id="btn-reset">↺ RESET</button>
+  </div>
+  <div id="sub-info">Aponte para o chão e toque para fixar a base</div>
+  <div id="mode-indicator"></div>
+  <div id="toast-msg"></div>
+
+  <div id="stats-panel">
+    <div class="sr">MODO <span class="sv" id="st-mode">PALLET</span></div>
+    <div class="sr">TOTAL <span class="sv" id="st-total">0</span></div>
+    <div class="sr">VERM <span class="sv" id="st-red">0</span></div>
+    <div class="sr">VERDE <span class="sv" id="st-grn">0</span></div>
+    <div class="sr">AZUL <span class="sv" id="st-blu">0</span></div>
+    <div class="sr">VOLUME <span class="sv" id="st-vol">0.000 L</span></div>
+  </div>
+
+  <div id="box-card">
+    <div id="bc-label">PRÓXIMA CAIXA</div>
+    <div id="bc-dot"></div>
+    <div id="bc-type">—</div>
+    <div id="bc-dims">—</div>
+    <div id="bc-vol">—</div>
+  </div>
+
+  <div id="truck-info"></div>
+  <div id="base-status"></div>
+
+  <!-- Action bar with all buttons -->
+  <div id="action-bar">
+    <button class="act-btn active-place" id="btn-mode-place">
+      <span class="act-icon">📦</span>COLOCAR
+    </button>
+    <button class="act-btn" id="btn-mode-delete">
+      <span class="act-icon">🗑</span>DELETAR
+    </button>
+    <button class="act-btn" id="btn-mode-move">
+      <span class="act-icon">✋</span>MOVER
+    </button>
+    <button class="act-btn" id="btn-mode-swap">
+      <span class="act-icon">🔀</span>TROCAR
+    </button>
+  </div>
+
+  <button id="btn-confirm">✓ COLOCAR</button>
+  <button id="btn-cancel-move">✕ CANCELAR</button>
+  <div id="tap-guide">APONTE PARA O CHÃO</div>
+</div>
+
+<!-- Three.js r128 — global script (mobile compatible) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<script>
+/* ════════════════════════════════════════════════════════════
+   CONSTANTES
+   ════════════════════════════════════════════════════════════ */
+const VOL_THRESHOLD_X = 0.015;
+const VOL_THRESHOLD_Y = 0.006;
+const DIM_MIN = 0.08;
+const DIM_MAX = 0.38;
+const BOX_HEX   = { RED: 0xf87171, GREEN: 0x34d399, BLUE: 0x60a5fa };
+const BOX_CSS   = { RED: '#f87171', GREEN: '#34d399', BLUE: '#60a5fa' };
+const TYPE_NAME = { RED: 'VERMELHA', GREEN: 'VERDE', BLUE: 'AZUL' };
+const CAN_STACK_ON = {
+  RED:   new Set(['RED']),
+  GREEN: new Set(['RED', 'GREEN']),
+  BLUE:  new Set(['RED', 'GREEN', 'BLUE'])
+};
+const COL_GAP = 0.002;
+const PALLET_W = 1.00;
+const PALLET_D = 1.20;
+const TRUCK_W = 1.60;
+const TRUCK_D = 2.40;
+const TRUCK_H = 0.80;
+
+/* ════════════════════════════════════════════════════════════
+   ESTADO GLOBAL
+   ════════════════════════════════════════════════════════════ */
+let renderer, scene, camera;
+let xrSession = null, refSpace = null, viewerSpace = null, hitTestSrc = null;
+let reticleGroup = null, reticleArmX, reticleArmZ, reticleRing;
+let ghostMesh = null;
+let baseGroup = null;
+let basePreviewGroup = null;
+let baseCanPlace = false;
+let placed = [];
+const counts = { RED: 0, GREEN: 0, BLUE: 0 };
+let totalVolUsed = 0;
+let currentBox = null;
+let phase = 'mapping';    // 'mapping' | 'placing'
+let ghostValid = false;
+let lastHit = null;
+let toastTmr = null;
+let appMode = 'cubagem';
+let movingBoxData = null;
+let aimedBoxIdx = -1;
+
+/* ════════════════════════════════════════════════════════════
+   GERAÇÃO ALEATÓRIA DE CAIXA
+   ════════════════════════════════════════════════════════════ */
+function randDim() { return +(DIM_MIN + Math.random() * (DIM_MAX - DIM_MIN)).toFixed(3); }
+
+function generateBox() {
+  const w = randDim(), h = randDim(), d = randDim();
+  const vol = w * h * d;
+  const type = vol > VOL_THRESHOLD_X ? 'RED' : vol > VOL_THRESHOLD_Y ? 'GREEN' : 'BLUE';
+  currentBox = { type, w, h, d, volume: vol };
+  refreshBoxCard();
+}
+
+function refreshBoxCard() {
+  if (!currentBox) return;
+  const b = currentBox;
+  const css = BOX_CSS[b.type];
+  document.getElementById('bc-dot').style.background = css;
+  document.getElementById('bc-dot').style.boxShadow  = '0 0 10px ' + css;
+  document.getElementById('bc-type').textContent      = TYPE_NAME[b.type];
+  document.getElementById('bc-type').style.color      = css;
+  document.getElementById('bc-dims').textContent      =
+    (b.w * 100).toFixed(1) + ' × ' + (b.h * 100).toFixed(1) + ' × ' + (b.d * 100).toFixed(1) + ' cm';
+  document.getElementById('bc-vol').textContent       = 'V = ' + (b.volume * 1000).toFixed(2) + ' L';
+}
+
+/* ════════════════════════════════════════════════════════════
+   INICIALIZAÇÃO DO THREE.JS
+   ════════════════════════════════════════════════════════════ */
+function initThree() {
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.xr.enabled = true;
+  document.body.appendChild(renderer.domElement);
+
+  scene  = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.01, 40);
+  scene.add(camera);
+
+  scene.add(new THREE.AmbientLight(0xffffff, 0.80));
+  const dirLight = new THREE.DirectionalLight(0xffffff, 0.55);
+  dirLight.position.set(1, 3, 2);
+  scene.add(dirLight);
+  const fillLight = new THREE.DirectionalLight(0xffffff, 0.20);
+  fillLight.position.set(-2, 1, -1);
+  scene.add(fillLight);
+
+  createReticle();
+  createGhost();
+  createBasePreview();
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+}
+
+/* ── Reticle ── */
+function createReticle() {
+  reticleGroup = new THREE.Group();
+  reticleGroup.visible = false;
+  reticleGroup.matrixAutoUpdate = false;
+
+  const armMat = new THREE.MeshBasicMaterial({ color: 0x60a5fa, depthTest: false });
+  reticleArmX = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.002, 0.003), armMat.clone());
+  reticleArmZ = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.002, 0.10), armMat.clone());
+  reticleRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.018, 0.024, 32),
+    new THREE.MeshBasicMaterial({ color: 0x60a5fa, side: THREE.DoubleSide, depthTest: false })
+  );
+  reticleRing.rotation.x = -Math.PI / 2;
+
+  const centerDot = new THREE.Mesh(
+    new THREE.CircleGeometry(0.006, 16),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false })
+  );
+  centerDot.rotation.x = -Math.PI / 2;
+  centerDot.position.y  = 0.001;
+
+  reticleGroup.add(reticleArmX, reticleArmZ, reticleRing, centerDot);
+  scene.add(reticleGroup);
+}
+
+function tintReticle(hex) {
+  reticleArmX.material.color.setHex(hex);
+  reticleArmZ.material.color.setHex(hex);
+  reticleRing.material.color.setHex(hex);
+}
+
+/* ── Ghost / Preview ── */
+function createGhost() {
+  ghostMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.45, depthWrite: false, color: 0xf87171 })
+  );
+  ghostMesh.visible = false;
+  scene.add(ghostMesh);
+}
+
+/* ── Plataforma Preview ── */
+function createBasePreview() {
+  basePreviewGroup = new THREE.Group();
+  basePreviewGroup.visible = false;
+  scene.add(basePreviewGroup);
+  rebuildBasePreview();
+}
+
+function rebuildBasePreview() {
+  while (basePreviewGroup.children.length) {
+    basePreviewGroup.remove(basePreviewGroup.children[0]);
+  }
+  const w = appMode === 'cubagem' ? PALLET_W : TRUCK_W;
+  const d = appMode === 'cubagem' ? PALLET_D : TRUCK_D;
+
+  // Plano sólido (cor será atualizada por updateBasePreview)
+  const planeGeo = new THREE.PlaneGeometry(w, d);
+  const planeMesh = new THREE.Mesh(planeGeo,
+    new THREE.MeshStandardMaterial({ color: 0x8B5E3C, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false, roughness: 0.9, metalness: 0.0 }));
+  planeMesh.rotation.x = -Math.PI / 2;
+  planeMesh.name = 'previewFloor';
+  basePreviewGroup.add(planeMesh);
+
+  // Bordas finas para delimitar
+  const edgeMesh = new THREE.LineSegments(
+    new THREE.EdgesGeometry(planeGeo),
+    new THREE.LineBasicMaterial({ color: 0x8B5E3C, transparent: true, opacity: 0.6 })
+  );
+  edgeMesh.rotation.x = -Math.PI / 2;
+  edgeMesh.name = 'previewEdge';
+  basePreviewGroup.add(edgeMesh);
+
+  if (appMode === 'picking') {
+    const wMat = new THREE.MeshStandardMaterial({ color: 0x8B5E3C, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false, roughness: 0.9 });
+    const wL = new THREE.Mesh(new THREE.PlaneGeometry(d, TRUCK_H), wMat);
+    wL.position.set(-w / 2, TRUCK_H / 2, 0); wL.rotation.y = Math.PI / 2;
+    wL.name = 'previewWall';
+    basePreviewGroup.add(wL);
+    const wR = new THREE.Mesh(new THREE.PlaneGeometry(d, TRUCK_H), wMat.clone());
+    wR.position.set(w / 2, TRUCK_H / 2, 0); wR.rotation.y = -Math.PI / 2;
+    wR.name = 'previewWall';
+    basePreviewGroup.add(wR);
+    const wB = new THREE.Mesh(new THREE.PlaneGeometry(w, TRUCK_H), wMat.clone());
+    wB.position.set(0, TRUCK_H / 2, -d / 2);
+    wB.name = 'previewWall';
+    basePreviewGroup.add(wB);
+  }
+}
+
+function updateBasePreview(hitPos) {
+  if (!basePreviewGroup) return;
+
+  const camDir = new THREE.Vector3();
+  camera.getWorldDirection(camDir);
+  camDir.y = 0;
+  if (camDir.lengthSq() < 0.001) camDir.set(0, 0, -1);
+  camDir.normalize();
+
+  const xAxis = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), camDir).normalize();
+  const yAxis = new THREE.Vector3(0, 1, 0);
+  const zAxis = camDir.clone();
+
+  basePreviewGroup.position.copy(hitPos);
+  basePreviewGroup.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis));
+  basePreviewGroup.visible = true;
+
+  // Sempre mostra — verifica se pode colocar
+  baseCanPlace = true; // superfície detectada = pode colocar
+  // Verde translúcido quando pode colocar
+  const tintColor = 0x4ade80;
+  basePreviewGroup.traverse(child => {
+    if (child.material && child.material.color) child.material.color.setHex(tintColor);
+    if (child.material && child.material.opacity !== undefined) {
+      if (child.name === 'previewFloor') child.material.opacity = 0.55;
+      else if (child.name === 'previewEdge') child.material.opacity = 0.7;
+      else if (child.name === 'previewWall') child.material.opacity = 0.2;
+    }
+  });
+}
+
+function showBasePreviewInvalid() {
+  if (!basePreviewGroup) return;
+  basePreviewGroup.visible = true;
+  baseCanPlace = false;
+  // Vermelho quando não pode colocar
+  const tintColor = 0xf87171;
+  basePreviewGroup.traverse(child => {
+    if (child.material && child.material.color) child.material.color.setHex(tintColor);
+    if (child.material && child.material.opacity !== undefined) {
+      if (child.name === 'previewFloor') child.material.opacity = 0.4;
+      else if (child.name === 'previewEdge') child.material.opacity = 0.6;
+      else if (child.name === 'previewWall') child.material.opacity = 0.15;
+    }
+  });
+}
+
+/* ════════════════════════════════════════════════════════════
+   INICIAR SESSÃO AR
+   ════════════════════════════════════════════════════════════ */
+async function startAR() {
+  if (!navigator.xr) return showNoAR('navigator.xr indisponível');
+  const ok = await navigator.xr.isSessionSupported('immersive-ar').catch(() => false);
+  if (!ok) return showNoAR('Sessão AR não suportada neste dispositivo');
+
+  try {
+    xrSession = await navigator.xr.requestSession('immersive-ar', {
+      requiredFeatures: ['hit-test', 'local-floor'],
+      optionalFeatures: ['dom-overlay'],
+      domOverlay: { root: document.getElementById('hud') }
+    });
+  } catch (e) {
+    return showNoAR('Erro ao iniciar AR: ' + e.message);
+  }
+
+  renderer.xr.setReferenceSpaceType('local-floor');
+  await renderer.xr.setSession(xrSession);
+
+  refSpace    = await xrSession.requestReferenceSpace('local-floor');
+  viewerSpace = await xrSession.requestReferenceSpace('viewer');
+
+  xrSession.requestHitTestSource({ space: viewerSpace })
+    .then(src => { hitTestSrc = src; })
+    .catch(e  => console.warn('hit-test indisponível:', e));
+
+  // Toque na tela AR → apenas mapping e seleção de caixas (delete/move)
+  xrSession.addEventListener('select', onXRSelect);
+  xrSession.addEventListener('end',    onSessionEnd);
+
+  // Botões
+  document.getElementById('btn-confirm').onclick     = onConfirmPlace;
+  document.getElementById('btn-reset').onclick       = onReset;
+  document.getElementById('btn-mode-delete').onclick = onDeleteAimed;
+  document.getElementById('btn-mode-move').onclick   = onMoveAimed;
+  document.getElementById('btn-mode-swap').onclick   = onRandomBox;
+
+  document.getElementById('overlay').style.display = 'none';
+  document.getElementById('hud').style.display     = 'block';
+  document.getElementById('st-mode').textContent   = appMode === 'cubagem' ? 'PALLET' : 'CAÇAMBA';
+
+  rebuildBasePreview();
+  renderer.setAnimationLoop(renderFrame);
+}
+
+function onSessionEnd() {
+  xrSession = hitTestSrc = null;
+  renderer.setAnimationLoop(null);
+  document.getElementById('hud').style.display     = 'none';
+  document.getElementById('overlay').style.display = 'flex';
+}
+
+function showNoAR(msg) {
+  const el = document.getElementById('noAR');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+/* ════════════════════════════════════════════════════════════
+   RENDER LOOP
+   ════════════════════════════════════════════════════════════ */
+function renderFrame(_ts, frame) {
+  if (!frame) { renderer.render(scene, camera); return; }
+  lastHit = null;
+
+  if (hitTestSrc) {
+    const hits = frame.getHitTestResults(hitTestSrc);
+    if (hits.length) {
+      const pose = hits[0].getPose(refSpace);
+      if (pose) {
+        reticleGroup.matrix.fromArray(pose.transform.matrix);
+        reticleGroup.visible = true;
+        lastHit = new THREE.Vector3().setFromMatrixPosition(reticleGroup.matrix);
+
+        if (phase === 'mapping') {
+          updateBasePreview(lastHit); // superfície detectada → verde
+          ghostMesh.visible = false;
+        } else if (phase === 'placing' && baseGroup) {
+          refreshGhost(lastHit);
+          updateAimedBoxFromCenter();
+        } else {
+          ghostMesh.visible = false;
+        }
+      }
+    } else {
+      reticleGroup.visible = false;
+      ghostMesh.visible    = false;
+      if (phase === 'mapping' && basePreviewGroup) {
+        showBasePreviewInvalid(); // sem superfície → vermelho (mas continua visível)
+      }
+      if (phase === 'placing') {
+        updateAimedBoxFromCenter();
+      }
+    }
+  }
+  renderer.render(scene, camera);
+}
+
+/* ════════════════════════════════════════════════════════════
+   XR SELECT — toque na tela AR
+   Agora NÃO coloca caixas. Apenas:
+   - mapping: fixa a base
+   - delete: apaga caixa do topo
+   - move: seleciona caixa do topo
+   ════════════════════════════════════════════════════════════ */
+function onXRSelect() {
+  if (!lastHit) return;
+
+  // Fase de mapeamento → fixar base
+  if (phase === 'mapping') {
+    if (baseCanPlace) {
+      placeBaseAtHit(lastHit.clone());
+    } else {
+      toast('ÁREA NÃO PERMITIDA');
+    }
+  }
+  // Fase de posicionamento: ações são feitas pelos botões, não pelo toque
+}
+
+/* ════════════════════════════════════════════════════════════
+   POSICIONAR BASE — um único toque
+   ════════════════════════════════════════════════════════════ */
+function placeBaseAtHit(pos) {
+  if (basePreviewGroup) basePreviewGroup.visible = false;
+  document.getElementById('base-status').className = '';
+
+  const camDir = new THREE.Vector3();
+  camera.getWorldDirection(camDir);
+  camDir.y = 0;
+  if (camDir.lengthSq() < 0.001) camDir.set(0, 0, -1);
+  camDir.normalize();
+
+  const xAxis = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), camDir).normalize();
+  const yAxis = new THREE.Vector3(0, 1, 0);
+  const zAxis = camDir.clone();
+
+  if (appMode === 'cubagem') {
+    buildPalletBase(pos, xAxis, yAxis, zAxis);
+  } else {
+    buildTruckBase(pos, xAxis, yAxis, zAxis);
+  }
+  enterPlacingPhase();
+}
+
+/* ════════════════════════════════════════════════════════════
+   CONSTRUIR BASE — CUBAGEM (Palete)
+   ════════════════════════════════════════════════════════════ */
+function buildPalletBase(center, xAxis, yAxis, zAxis) {
+  const w = PALLET_W, d = PALLET_D;
+  baseGroup = new THREE.Group();
+  baseGroup.position.copy(center);
+  baseGroup.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis));
+  baseGroup.userData = { w, d, isTruck: false };
+  scene.add(baseGroup);
+  baseGroup.updateMatrixWorld(true);
+
+  const planeGeo  = new THREE.PlaneGeometry(w, d);
+  const planeMesh = new THREE.Mesh(planeGeo,
+    new THREE.MeshStandardMaterial({ color: 0x8B5E3C, roughness: 0.85, metalness: 0.0, side: THREE.DoubleSide, depthWrite: true }));
+  planeMesh.rotation.x = -Math.PI / 2;
+  planeMesh.position.y = 0.001;
+  baseGroup.add(planeMesh);
+
+  // Borda fina para delimitar a área
+  const edgeMesh = new THREE.LineSegments(
+    new THREE.EdgesGeometry(planeGeo),
+    new THREE.LineBasicMaterial({ color: 0x6B4226 })
+  );
+  edgeMesh.rotation.x = -Math.PI / 2;
+  edgeMesh.position.y = 0.002;
+  baseGroup.add(edgeMesh);
+}
+
+/* ════════════════════════════════════════════════════════════
+   CONSTRUIR BASE — PICKING (Caçamba de Caminhão)
+   ════════════════════════════════════════════════════════════ */
+function buildTruckBase(center, xAxis, yAxis, zAxis) {
+  const w = TRUCK_W, d = TRUCK_D;
+  baseGroup = new THREE.Group();
+  baseGroup.position.copy(center);
+  baseGroup.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis));
+  baseGroup.userData = { w, d, isTruck: true };
+  scene.add(baseGroup);
+  baseGroup.updateMatrixWorld(true);
+
+  const floorGeo  = new THREE.PlaneGeometry(w, d);
+  const floorMesh = new THREE.Mesh(floorGeo,
+    new THREE.MeshStandardMaterial({ color: 0x8B5E3C, roughness: 0.85, metalness: 0.0, side: THREE.DoubleSide, depthWrite: true }));
+  floorMesh.rotation.x = -Math.PI / 2;
+  floorMesh.position.y = 0.001;
+  baseGroup.add(floorMesh);
+
+  const floorEdge = new THREE.LineSegments(
+    new THREE.EdgesGeometry(floorGeo),
+    new THREE.LineBasicMaterial({ color: 0x6B4226 })
+  );
+  floorEdge.rotation.x = -Math.PI / 2;
+  floorEdge.position.y = 0.002;
+  baseGroup.add(floorEdge);
+
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x8B5E3C, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false, roughness: 0.9 });
+  const wallEdgeMat = new THREE.LineBasicMaterial({ color: 0x6B4226, transparent: true, opacity: 0.5 });
+
+  const wallL = new THREE.Mesh(new THREE.PlaneGeometry(d, TRUCK_H), wallMat);
+  wallL.position.set(-w / 2, TRUCK_H / 2, 0); wallL.rotation.y = Math.PI / 2;
+  baseGroup.add(wallL);
+  baseGroup.add(makeEdgeCopy(wallL, wallEdgeMat));
+
+  const wallR = new THREE.Mesh(new THREE.PlaneGeometry(d, TRUCK_H), wallMat);
+  wallR.position.set(w / 2, TRUCK_H / 2, 0); wallR.rotation.y = -Math.PI / 2;
+  baseGroup.add(wallR);
+  baseGroup.add(makeEdgeCopy(wallR, wallEdgeMat));
+
+  const wallB = new THREE.Mesh(new THREE.PlaneGeometry(w, TRUCK_H), wallMat);
+  wallB.position.set(0, TRUCK_H / 2, -d / 2);
+  baseGroup.add(wallB);
+  baseGroup.add(makeEdgeCopy(wallB, wallEdgeMat));
+
+  document.getElementById('truck-info').innerHTML =
+    'CAÇAMBA: ' + (w * 100).toFixed(0) + ' × ' + (d * 100).toFixed(0) + ' cm<br>' +
+    'VOL MÁX: ' + (w * d * TRUCK_H * 1000).toFixed(0) + ' L';
+  document.getElementById('truck-info').style.display = 'block';
+}
+
+function makeEdgeCopy(srcMesh, mat) {
+  const e = new THREE.LineSegments(new THREE.EdgesGeometry(srcMesh.geometry), mat);
+  e.position.copy(srcMesh.position);
+  e.rotation.copy(srcMesh.rotation);
+  return e;
+}
+
+/* ════════════════════════════════════════════════════════════
+   ENTRAR NA FASE DE POSICIONAMENTO
+   ════════════════════════════════════════════════════════════ */
+function enterPlacingPhase() {
+  phase = 'placing';
+  movingBoxData = null;
+  aimedBoxIdx = -1;
+  generateBox();
+
+  document.getElementById('btn-confirm').style.display    = 'block';
+  document.getElementById('btn-confirm').textContent      = '✓ COLOCAR';
+  document.getElementById('action-bar').style.display     = 'flex';
+
+  // Botões delete/move começam desabilitados até mirar em um cubo
+  document.getElementById('btn-mode-place').className  = 'act-btn active-place';
+  document.getElementById('btn-mode-delete').className = 'act-btn disabled';
+  document.getElementById('btn-mode-move').className   = 'act-btn disabled';
+  document.getElementById('btn-mode-swap').className   = 'act-btn';
+
+  syncGhostColor();
+
+  const msg = appMode === 'cubagem' ? 'PALLET FIXADO' : 'CAÇAMBA FIXADA';
+  toast(msg, true);
+}
+
+/* ════════════════════════════════════════════════════════════
+   PREVIEW / GHOST
+   ════════════════════════════════════════════════════════════ */
+function syncGhostColor() {
+  if (!currentBox) return;
+  ghostMesh.material.color.setHex(BOX_HEX[currentBox.type]);
+}
+
+function refreshGhost(worldPos) {
+  if (!currentBox) return;
+  baseGroup.updateMatrixWorld(true);
+
+  const local = baseGroup.worldToLocal(worldPos.clone());
+  const s = [currentBox.w, currentBox.h, currentBox.d];
+
+  local.y = 0;
+  local.y = stackTopAt(local, s) + s[1] / 2;
+
+  ghostValid = checkValid(local, s);
+  const col  = ghostValid ? BOX_HEX[currentBox.type] : 0xff0000;
+  ghostMesh.material.color.setHex(col);
+  tintReticle(ghostValid ? 0x34d399 : 0xff0000);
+  document.getElementById('btn-confirm').classList.toggle('bad', !ghostValid);
+
+  const worldFinal = baseGroup.localToWorld(local.clone());
+  ghostMesh.position.copy(worldFinal);
+  ghostMesh.quaternion.copy(baseGroup.quaternion);
+  ghostMesh.scale.set(s[0], s[1], s[2]);
+  ghostMesh.visible = true;
+  ghostMesh.userData.localPos = local.clone();
+}
+
+function stackTopAt(local, s) {
+  let maxTop = 0;
+  for (const box of placed) {
+    const bs = [box.w, box.h, box.d];
+    const dx = Math.abs(local.x - box.localPos.x);
+    const dz = Math.abs(local.z - box.localPos.z);
+    if (dx < (s[0] + bs[0]) / 2 - COL_GAP &&
+        dz < (s[2] + bs[2]) / 2 - COL_GAP) {
+      const top = box.localPos.y + bs[1] / 2;
+      if (top > maxTop) maxTop = top;
+    }
+  }
+  return maxTop;
+}
+
+/* ════════════════════════════════════════════════════════════
+   VALIDAÇÃO
+   ════════════════════════════════════════════════════════════ */
+function checkValid(local, s) {
+  const hw = baseGroup.userData.w / 2;
+  const hd = baseGroup.userData.d / 2;
+
+  if (local.x - s[0] / 2 < -hw || local.x + s[0] / 2 > hw ||
+      local.z - s[2] / 2 < -hd || local.z + s[2] / 2 > hd) {
+    toast('FORA DA ÁREA');
+    return false;
+  }
+
+  if (baseGroup.userData.isTruck && (local.y + s[1] / 2) > TRUCK_H + 0.01) {
+    toast('EXCEDE ALTURA DA CAÇAMBA');
+    return false;
+  }
+
+  const type = currentBox.type;
+
+  for (const box of placed) {
+    const bs = [box.w, box.h, box.d];
+    const dx = Math.abs(local.x - box.localPos.x);
+    const dy = Math.abs(local.y - box.localPos.y);
+    const dz = Math.abs(local.z - box.localPos.z);
+    const xOv = dx < (s[0] + bs[0]) / 2 - COL_GAP;
+    const yOv = dy < (s[1] + bs[1]) / 2 - COL_GAP;
+    const zOv = dz < (s[2] + bs[2]) / 2 - COL_GAP;
+
+    if (xOv && yOv && zOv) {
+      toast('LOCAL OCUPADO');
+      return false;
+    }
+
+    if (xOv && zOv && local.y > box.localPos.y) {
+      if (!CAN_STACK_ON[type].has(box.type)) {
+        toast(TYPE_NAME[type] + ' NÃO PODE SOBRE ' + TYPE_NAME[box.type]);
+        return false;
+      }
+    }
+  }
+
+  clearToast();
+  return true;
+}
+
+/* ════════════════════════════════════════════════════════════
+   CONFIRMAR COLOCAÇÃO (apenas pelo botão)
+   ════════════════════════════════════════════════════════════ */
+function onConfirmPlace() {
+  if (!ghostValid || !ghostMesh.visible || !currentBox) return;
+  const localPos = ghostMesh.userData.localPos;
+  if (!localPos) return;
+
+  const { type, w, h, d } = currentBox;
+  const volume = w * h * d;
+  const mesh = createBoxMesh(type, w, h, d);
+  mesh.position.copy(ghostMesh.position);
+  mesh.quaternion.copy(ghostMesh.quaternion);
+  scene.add(mesh);
+
+  placed.push({ mesh, type, w, h, d, localPos: localPos.clone() });
+  counts[type]++;
+  totalVolUsed += volume;
+  refreshStats();
+
+  const wasMoving = !!movingBoxData;
+  toast(wasMoving
+    ? '✓ REPOSICIONADA'
+    : '✓ ' + TYPE_NAME[type] + ' · V=' + (volume * 1000).toFixed(2) + 'L', true);
+
+  if (wasMoving) {
+    movingBoxData = null;
+    document.getElementById('btn-mode-swap').classList.remove('disabled');
+  }
+
+  generateBox();
+  syncGhostColor();
+}
+
+function createBoxMesh(type, w, h, d) {
+  const geo = new THREE.BoxGeometry(w, h, d);
+  const mat = new THREE.MeshStandardMaterial({ color: BOX_HEX[type], roughness: 0.42, metalness: 0.06 });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.add(new THREE.LineSegments(
+    new THREE.EdgesGeometry(geo),
+    new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.18 })
+  ));
+  addBoxLabel(mesh, type, w, d);
+  return mesh;
+}
+
+/* Label no topo da caixa */
+function addBoxLabel(parentMesh, type, w, d) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.fillStyle    = '#ffffff';
+  ctx.font         = 'bold 42px monospace';
+  ctx.textAlign    = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(type[0], 64, 64);
+
+  const tex    = new THREE.CanvasTexture(canvas);
+  const lblGeo = new THREE.PlaneGeometry(Math.min(w, d) * 0.6, Math.min(w, d) * 0.6);
+  const lblMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const lbl    = new THREE.Mesh(lblGeo, lblMat);
+  lbl.rotation.x = -Math.PI / 2;
+  lbl.position.y = parentMesh.geometry.parameters.height / 2 + 0.001;
+  parentMesh.add(lbl);
+}
+
+/* ════════════════════════════════════════════════════════════
+   TROCAR CAIXA ALEATÓRIA
+   ════════════════════════════════════════════════════════════ */
+function onRandomBox() {
+  if (movingBoxData) return; // Não pode trocar enquanto move
+  toast('CAIXA TROCADA', true);
+  generateBox();
+  syncGhostColor();
+}
+
+/* ════════════════════════════════════════════════════════════
+   MODOS DE INTERAÇÃO
+   ════════════════════════════════════════════════════════════ */
+/* ════════════════════════════════════════════════════════════
+   DETECÇÃO DE CUBO MIRADO (centro da tela / raycast)
+   ════════════════════════════════════════════════════════════ */
+const _aimRay = new THREE.Raycaster();
+const _screenCenter = new THREE.Vector2(0, 0);
+
+function updateAimedBoxFromCenter() {
+  if (movingBoxData || !baseGroup || placed.length === 0) {
+    setAimed(-1);
+    return;
+  }
+
+  // Ray do centro da tela (crosshair)
+  _aimRay.setFromCamera(_screenCenter, camera);
+
+  // Coletar meshes dos blocos do topo da pilha
+  const topMeshes = [];
+  const meshToIdx = new Map();
+  for (let i = 0; i < placed.length; i++) {
+    if (!isTopOfStack(i)) continue;
+    topMeshes.push(placed[i].mesh);
+    meshToIdx.set(placed[i].mesh, i);
+  }
+
+  const intersects = _aimRay.intersectObjects(topMeshes, false);
+  if (intersects.length > 0) {
+    const hitMesh = intersects[0].object;
+    const idx = meshToIdx.get(hitMesh);
+    setAimed(idx !== undefined ? idx : -1);
+  } else {
+    setAimed(-1);
+  }
+}
+
+function setAimed(idx) {
+  if (idx === aimedBoxIdx) return;
+  const prevAimed = aimedBoxIdx;
+  aimedBoxIdx = idx;
+
+  // Atualizar highlight
+  clearHighlights();
+  if (aimedBoxIdx >= 0) {
+    const box = placed[aimedBoxIdx];
+
+    // Contorno exterior brilhante
+    const hlGeo = new THREE.BoxGeometry(box.w + 0.02, box.h + 0.02, box.d + 0.02);
+    const hlMat = new THREE.MeshBasicMaterial({
+      color: 0xff2222, transparent: true, opacity: 0.55, side: THREE.BackSide, depthWrite: false
+    });
+    const hl = new THREE.Mesh(hlGeo, hlMat);
+    box.mesh.add(hl);
+    box.mesh.userData.highlight = hl;
+
+    // Wireframe branco sobreposto
+    const wfGeo = new THREE.BoxGeometry(box.w + 0.022, box.h + 0.022, box.d + 0.022);
+    const wfEdge = new THREE.LineSegments(
+      new THREE.EdgesGeometry(wfGeo),
+      new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 2 })
+    );
+    box.mesh.add(wfEdge);
+    box.mesh.userData.highlightWire = wfEdge;
+  }
+
+  // Atualizar estado dos botões DELETE e MOVE
+  const delBtn = document.getElementById('btn-mode-delete');
+  const movBtn = document.getElementById('btn-mode-move');
+
+  if (aimedBoxIdx >= 0) {
+    delBtn.className = 'act-btn active-delete';
+    movBtn.className = 'act-btn active-move';
+  } else {
+    delBtn.className = 'act-btn disabled';
+    movBtn.className = 'act-btn disabled';
+  }
+}
+
+function clearHighlights() {
+  for (const box of placed) {
+    if (box.mesh.userData.highlight) {
+      box.mesh.remove(box.mesh.userData.highlight);
+      box.mesh.userData.highlight = null;
+    }
+    if (box.mesh.userData.highlightWire) {
+      box.mesh.remove(box.mesh.userData.highlightWire);
+      box.mesh.userData.highlightWire = null;
+    }
+  }
+}
+
+/* ════════════════════════════════════════════════════════════
+   DELETAR — botão deleta o cubo mirado
+   ════════════════════════════════════════════════════════════ */
+function onDeleteAimed() {
+  if (aimedBoxIdx < 0 || movingBoxData) return;
+
+  const box = placed[aimedBoxIdx];
+  scene.remove(box.mesh);
+  counts[box.type]--;
+  totalVolUsed -= box.w * box.h * box.d;
+  placed.splice(aimedBoxIdx, 1);
+  refreshStats();
+
+  aimedBoxIdx = -1;
+  clearHighlights();
+  document.getElementById('btn-mode-delete').className = 'act-btn disabled';
+  document.getElementById('btn-mode-move').className   = 'act-btn disabled';
+
+  toast('✓ ' + TYPE_NAME[box.type] + ' REMOVIDA', true);
+}
+
+/* ════════════════════════════════════════════════════════════
+   MOVER — botão pega o cubo mirado, redireciona para COLOCAR
+   ════════════════════════════════════════════════════════════ */
+function onMoveAimed() {
+  if (aimedBoxIdx < 0 || movingBoxData) return;
+
+  const box = placed[aimedBoxIdx];
+  scene.remove(box.mesh);
+  counts[box.type]--;
+  totalVolUsed -= box.w * box.h * box.d;
+  placed.splice(aimedBoxIdx, 1);
+  refreshStats();
+
+  aimedBoxIdx = -1;
+  clearHighlights();
+
+  movingBoxData = {
+    type: box.type, w: box.w, h: box.h, d: box.d,
+    volume: box.w * box.h * box.d
+  };
+  currentBox = movingBoxData;
+  syncGhostColor();
+
+  // Desabilitar delete/move/swap enquanto reposiciona
+  document.getElementById('btn-mode-delete').className = 'act-btn disabled';
+  document.getElementById('btn-mode-move').className   = 'act-btn disabled';
+  document.getElementById('btn-mode-swap').classList.add('disabled');
+
+  toast('POSICIONE E CONFIRME', true);
+}
+
+/* ════════════════════════════════════════════════════════════
+   TOP-OF-STACK HELPERS
+   ════════════════════════════════════════════════════════════ */
+function isTopOfStack(idx) {
+  const box = placed[idx];
+  for (let i = 0; i < placed.length; i++) {
+    if (i === idx) continue;
+    const other = placed[i];
+    const dx = Math.abs(box.localPos.x - other.localPos.x);
+    const dz = Math.abs(box.localPos.z - other.localPos.z);
+    const xOv = dx < (box.w + other.w) / 2 - COL_GAP;
+    const zOv = dz < (box.d + other.d) / 2 - COL_GAP;
+    if (xOv && zOv && other.localPos.y > box.localPos.y + COL_GAP) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function findNearestTopBox(worldPos) {
+  if (!baseGroup || placed.length === 0) return -1;
+  baseGroup.updateMatrixWorld(true);
+  const local = baseGroup.worldToLocal(worldPos.clone());
+
+  let bestIdx  = -1;
+  let bestDist = 0.30;
+
+  for (let i = 0; i < placed.length; i++) {
+    if (!isTopOfStack(i)) continue;
+    const box = placed[i];
+    const dx = local.x - box.localPos.x;
+    const dz = local.z - box.localPos.z;
+    const dist = Math.sqrt(dx * dx + dz * dz);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestIdx  = i;
+    }
+  }
+  return bestIdx;
+}
+
+/* ════════════════════════════════════════════════════════════
+   DELETAR CAIXA — toque na tela seleciona
+   ════════════════════════════════════════════════════════════ */
+/* Funções onDeleteBoxAt, onPickUpBoxAt, onConfirmMove e cancelMove
+   foram substituídas pelo sistema aim-based (updateAimedBox, onDeleteAimed, onMoveAimed) */
+
+/* ════════════════════════════════════════════════════════════
+   RESET
+   ════════════════════════════════════════════════════════════ */
+function onReset() {
+  placed.forEach(b => scene.remove(b.mesh));
+  placed = [];
+
+  if (baseGroup) { scene.remove(baseGroup); baseGroup = null; }
+
+  counts.RED = counts.GREEN = counts.BLUE = 0;
+  totalVolUsed = 0;
+  refreshStats();
+
+  currentBox = null;
+  movingBoxData = null;
+  aimedBoxIdx = -1;
+  phase = 'mapping';
+  ghostMesh.visible = false;
+  tintReticle(0x60a5fa);
+  clearToast();
+  clearHighlights();
+
+  document.getElementById('btn-confirm').style.display      = 'none';
+  document.getElementById('btn-cancel-move').style.display  = 'none';
+  document.getElementById('action-bar').style.display       = 'none';
+
+  rebuildBasePreview();
+}
+
+/* ════════════════════════════════════════════════════════════
+   HELPERS DE UI
+   ════════════════════════════════════════════════════════════ */
+function refreshStats() {
+  document.getElementById('st-total').textContent = placed.length;
+  document.getElementById('st-red').textContent   = counts.RED;
+  document.getElementById('st-grn').textContent   = counts.GREEN;
+  document.getElementById('st-blu').textContent   = counts.BLUE;
+  document.getElementById('st-vol').textContent   = (totalVolUsed * 1000).toFixed(2) + ' L';
+}
+
+function toast(msg, ok) {
+  const el = document.getElementById('toast-msg');
+  el.textContent = msg;
+  el.className = 'visible' + (ok ? ' success' : '');
+  if (toastTmr) clearTimeout(toastTmr);
+  if (ok) toastTmr = setTimeout(() => el.classList.remove('visible'), 2800);
+}
+
+function clearToast() {
+  const el = document.getElementById('toast-msg');
+  if (!el.classList.contains('success')) el.classList.remove('visible');
+}
+
+/* ════════════════════════════════════════════════════════════
+   TROCA DE MODO NO HUD (PALLET ↔ CAÇAMBA)
+   ════════════════════════════════════════════════════════════ */
+function switchMode(newMode) {
+  if (newMode === appMode) return;
+  appMode = newMode;
+
+  // Atualizar botões visuais
+  document.getElementById('hud-btn-pallet').classList.toggle('active', appMode === 'cubagem');
+  document.getElementById('hud-btn-cacamba').classList.toggle('active', appMode === 'picking');
+  document.getElementById('st-mode').textContent = appMode === 'cubagem' ? 'PALLET' : 'CAÇAMBA';
+
+  // Limpar todos os blocos posicionados
+  placed.forEach(b => scene.remove(b.mesh));
+  placed = [];
+  counts.RED = counts.GREEN = counts.BLUE = 0;
+  totalVolUsed = 0;
+  refreshStats();
+
+  // Remover base atual
+  if (baseGroup) { scene.remove(baseGroup); baseGroup = null; }
+
+  // Resetar estado
+  currentBox = null;
+  movingBoxData = null;
+  aimedBoxIdx = -1;
+  phase = 'mapping';
+  ghostMesh.visible = false;
+  tintReticle(0x60a5fa);
+  clearToast();
+  clearHighlights();
+
+  document.getElementById('btn-confirm').style.display     = 'none';
+  document.getElementById('btn-cancel-move').style.display = 'none';
+  document.getElementById('action-bar').style.display      = 'none';
+  document.getElementById('truck-info').style.display      = 'none';
+
+  // Reconstruir preview da base para o novo modo
+  rebuildBasePreview();
+
+  const label = appMode === 'cubagem' ? 'PALLET' : 'CAÇAMBA';
+  toast('MODO: ' + label, true);
+}
+
+document.getElementById('hud-btn-pallet').addEventListener('click', () => switchMode('cubagem'));
+document.getElementById('hud-btn-cacamba').addEventListener('click', () => switchMode('picking'));
+
+/* ════════════════════════════════════════════════════════════
+   INICIALIZAÇÃO
+   ════════════════════════════════════════════════════════════ */
+initThree();
+document.getElementById('startBtn').addEventListener('click', startAR);
+</script>
+</body>
+</html>

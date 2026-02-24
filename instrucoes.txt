@@ -1,0 +1,60 @@
+1. TELA INICIAL
+   - Toque em "INICIAR" para abrir a sessão de Realidade Aumentada
+
+2. POSICIONAR A PLATAFORMA
+   - Ao iniciar, aponte a câmera para uma superfície plana (chão, mesa)
+   - Uma prévia da plataforma aparecerá no chão (verde = pode colocar)
+   - Toque na tela para fixar a plataforma naquele ponto
+
+3. TROCAR MODO (PALLET / CAÇAMBA)
+   - No topo da tela há dois botões: PALLET e CAÇAMBA
+   - Toque no botão desejado para trocar de modo
+   - Ao trocar, todos os blocos são apagados e você reposiciona a plataforma
+   - PALLET: base plana de 1.00 x 1.20 m
+   - CAÇAMBA: base de 1.60 x 2.40 m com paredes laterais (altura 0.80 m)
+
+4. COLOCAR CAIXAS
+   - Uma caixa aleatória é gerada automaticamente (vermelha, verde ou azul)
+   - Aponte a câmera para o local desejado sobre a plataforma
+   - O fantasma (prévia) da caixa aparece onde será colocada
+   - Toque no botão "✓ COLOCAR" na parte inferior para confirmar
+   - Se o local for inválido, o fantasma fica vermelho e não permite colocar
+
+5. REGRAS DE EMPILHAMENTO
+   - VERMELHA: só pode empilhar sobre vermelha
+   - VERDE: pode empilhar sobre vermelha ou verde
+   - AZUL: pode empilhar sobre qualquer cor
+   - Caixas não podem ultrapassar os limites da plataforma
+   - Na caçamba, caixas não podem exceder a altura das paredes
+
+6. SELECIONAR UM BLOCO (MIRA)
+   - A seleção é feita pelo centro da tela (como uma mira)
+   - Aponte o centro da câmera diretamente para o bloco desejado
+   - O bloco selecionado fica destacado com contorno vermelho e wireframe branco
+   - Apenas blocos no topo da pilha podem ser selecionados
+
+7. DELETAR UM BLOCO
+   - Mire no bloco que deseja remover (centro da tela)
+   - Quando o bloco ficar destacado, o botão 🗑 DELETAR fica ativo
+   - Toque em 🗑 DELETAR para remover o bloco
+
+8. MOVER UM BLOCO
+   - Mire no bloco que deseja mover (centro da tela)
+   - Quando o bloco ficar destacado, o botão ✋ MOVER fica ativo
+   - Toque em ✋ MOVER — o bloco é retirado da cena
+   - Aponte para o novo local desejado
+   - Toque em "✓ COLOCAR" para confirmar a nova posição
+
+9. TROCAR CAIXA
+   - O botão 🔀 TROCAR gera uma nova caixa aleatória
+   - Útil quando a caixa atual não cabe no espaço disponível
+
+10. RESET
+    - O botão "↺ RESET" no canto superior remove todos os blocos
+    - A plataforma é apagada e você volta à fase de posicionamento
+
+11. BOTÕES DA BARRA INFERIOR
+    - 📦 COLOCAR  → Modo de posicionamento (ativo por padrão)
+    - 🗑 DELETAR  → Remove o bloco mirado
+    - ✋ MOVER    → Pega o bloco mirado para reposicionar
+    - 🔀 TROCAR   → Gera uma nova caixa aleatória
